@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+
+# Vector database (very heavy)
+vector_db/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
