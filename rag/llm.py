@@ -7,16 +7,18 @@ tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
 
 
-
 def generate_answer(question):
     try:
         docs = retrieve(question)
 
-        
+        # No relevant documents found
         if not docs:
-            return "I don't know"
+            return {
+                "answer": "I don't know",
+                "sources": []
+            }
 
-        
+        # Build context
         context_parts = []
         for d in docs:
             if isinstance(d, dict):
@@ -26,8 +28,16 @@ def generate_answer(question):
 
         context = "\n\n".join(context_parts).strip()
 
+        print("=== CONTEXT SENT TO MODEL ===")
+        print(context)
+        print("==============================")
+
+
         if not context:
-            return "I don't know"
+            return {
+                "answer": "I don't know",
+                "sources": []
+            }
 
         prompt = f"""
 You are a strict company policy assistant.
@@ -36,6 +46,7 @@ Rules:
 - Use ONLY the context below
 - If answer is not found, say: I don't know
 - Answer in 1-2 short sentences only
+- Pay close attention to specific terms in the question (e.g. "Express" vs "Standard" vs "International") — only use the row/section that matches the exact term asked about
 
 Context:
 {context}
@@ -45,9 +56,7 @@ Question:
 
 Answer:
 """
-        
-        
-        
+
         inputs = tokenizer(
             prompt,
             return_tensors="pt",
@@ -60,14 +69,32 @@ Answer:
             max_new_tokens=120
         )
 
-        answer = tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
+        answer = tokenizer.decode(
+            outputs[0],
+            skip_special_tokens=True
+        ).strip()
 
-        
         if not answer:
-            return "I don't know"
+            return {
+                "answer": "I don't know",
+                "sources": []
+            }
 
-        return answer
+        # Collect unique source files
+        sources = []
+        for d in docs:
+            if isinstance(d, dict):
+                src = d.get("source")
+                if src and src not in sources:
+                    sources.append(src)
 
-    except Exception as e:
-      
-        return "I don't knoww"
+        return {
+            "answer": answer,
+            "sources": sources
+        }
+
+    except Exception:
+        return {
+            "answer": "I don't know",
+            "sources": []
+        }
